@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calendar Sync | SwyftSwitch</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.css" />
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --blue: #00a0d8;
+      --orange: #ff5722;
+      --airbnb: #FF5A5F;
+      --hostaway: #4A90D9;
+      --bro: #34A853;
+      --other: #9B59B6;
+      --bg: #f4f4f4;
+      --white: #fff;
+      --text: #333;
+      --border: #ddd;
+      --shadow: 0 2px 10px rgba(0,0,0,0.1);
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── TOPBAR ── */
+    .topbar {
+      background: #fff;
+      border-bottom: 2px solid var(--blue);
+      padding: 0 1.5rem;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      box-shadow: var(--shadow);
+      flex-shrink: 0;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .topbar a.back {
+      color: var(--blue);
+      text-decoration: none;
+      font-size: 0.85rem;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+    .topbar a.back:hover { text-decoration: underline; }
+    .topbar .title {
+      font-weight: 700;
+      font-size: 1.1rem;
+      color: var(--text);
+      flex: 1;
+    }
+    .topbar .title span { color: var(--blue); }
+    .topbar-actions { display: flex; gap: 0.5rem; align-items: center; }
+    .btn-icon {
+      background: none;
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 14px;
+      cursor: pointer;
+      font-size: 0.82rem;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+    .btn-icon:hover { background: var(--bg); border-color: var(--blue); color: var(--blue); }
+    .btn-icon.primary { background: var(--blue); color: #fff; border-color: var(--blue); }
+    .btn-icon.primary:hover { background: #0088bb; }
+
+    /* ── LAYOUT ── */
+    .app-body {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+      height: calc(100vh - 56px);
+    }
+
+    /* ── SIDEBAR ── */
+    .sidebar {
+      width: 270px;
+      min-width: 270px;
+      background: #fff;
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .sidebar-section {
+      padding: 1rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .sidebar-section h3 {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #888;
+      margin-bottom: 0.75rem;
+    }
+
+    /* Legend */
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 0;
+      font-size: 0.85rem;
+    }
+    .legend-dot {
+      width: 12px; height: 12px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .legend-item .count {
+      margin-left: auto;
+      background: var(--bg);
+      border-radius: 10px;
+      padding: 1px 7px;
+      font-size: 0.75rem;
+      color: #666;
+    }
+
+    /* Upcoming list */
+    .upcoming-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0.75rem;
+    }
+    .upcoming-empty {
+      text-align: center;
+      color: #aaa;
+      font-size: 0.85rem;
+      padding: 2rem 1rem;
+    }
+    .upcoming-event {
+      padding: 8px 10px;
+      border-radius: 8px;
+      margin-bottom: 6px;
+      border-left: 3px solid #ccc;
+      background: var(--bg);
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    .upcoming-event:hover { opacity: 0.8; }
+    .upcoming-event .ev-title {
+      font-size: 0.82rem;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .upcoming-event .ev-date {
+      font-size: 0.75rem;
+      color: #777;
+      margin-top: 2px;
+    }
+    .upcoming-event .ev-source {
+      font-size: 0.7rem;
+      margin-top: 2px;
+      opacity: 0.75;
+    }
+
+    /* ── CALENDAR AREA ── */
+    .calendar-area {
+      flex: 1;
+      overflow: hidden;
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .status-bar {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.8rem;
+      color: #888;
+      min-height: 22px;
+    }
+    .status-bar .spinner {
+      width: 14px; height: 14px;
+      border: 2px solid var(--border);
+      border-top-color: var(--blue);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      flex-shrink: 0;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    #calendar {
+      flex: 1;
+      background: #fff;
+      border-radius: 10px;
+      padding: 1rem;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      min-height: 0;
+    }
+
+    /* ── MODALS ── */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.45);
+      z-index: 200;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal {
+      background: #fff;
+      border-radius: 12px;
+      padding: 1.5rem;
+      width: 100%;
+      max-width: 520px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.18);
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    .modal h2 {
+      font-size: 1.1rem;
+      margin-bottom: 1.25rem;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .modal h2 span { color: var(--blue); }
+
+    .cal-input-group {
+      margin-bottom: 1rem;
+    }
+    .cal-input-group label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      margin-bottom: 5px;
+    }
+    .cal-input-group label .dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+    }
+    .cal-input-group input {
+      width: 100%;
+      padding: 8px 12px;
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.85rem;
+      transition: border-color 0.15s;
+      color: var(--text);
+    }
+    .cal-input-group input:focus {
+      outline: none;
+      border-color: var(--blue);
+    }
+    .cal-input-group .hint {
+      font-size: 0.73rem;
+      color: #999;
+      margin-top: 3px;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 0.5rem;
+      margin-top: 1.25rem;
+      justify-content: flex-end;
+    }
+    .btn-cancel {
+      background: none;
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 18px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      color: var(--text);
+    }
+    .btn-cancel:hover { background: var(--bg); }
+    .btn-save {
+      background: var(--blue);
+      border: none;
+      border-radius: 8px;
+      padding: 8px 20px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      color: #fff;
+      font-weight: 600;
+    }
+    .btn-save:hover { background: #0088bb; }
+
+    /* Event detail modal */
+    .event-detail-row {
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+      margin-bottom: 0.7rem;
+      font-size: 0.87rem;
+    }
+    .event-detail-row .label {
+      font-weight: 600;
+      min-width: 80px;
+      color: #666;
+    }
+    .event-source-badge {
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 10px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    /* ── CORS NOTE ── */
+    .cors-note {
+      background: #fff8e1;
+      border: 1px solid #ffe082;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 0.78rem;
+      color: #7a6000;
+      margin-bottom: 1rem;
+      line-height: 1.5;
+    }
+    .cors-note strong { display: block; margin-bottom: 3px; }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 700px) {
+      .sidebar { display: none; }
+      .calendar-area { padding: 0.5rem; }
+      #calendar { padding: 0.5rem; }
+      .topbar .title { font-size: 0.95rem; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <a href="index.html" class="back">&#8592; SwyftSwitch</a>
+  <div class="title"><span>Calendar</span> Sync</div>
+  <div class="topbar-actions">
+    <button class="btn-icon" id="refreshBtn" onclick="refreshAllCalendars()">
+      &#8635; Refresh
+    </button>
+    <button class="btn-icon primary" onclick="openSettings()">
+      &#9881; Settings
+    </button>
+  </div>
+</div>
+
+<!-- MAIN BODY -->
+<div class="app-body">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-section">
+      <h3>Calendar Sources</h3>
+      <div class="legend-item">
+        <div class="legend-dot" style="background:var(--airbnb)"></div>
+        <span>Airbnb</span>
+        <span class="count" id="count-airbnb">0</span>
+      </div>
+      <div class="legend-item">
+        <div class="legend-dot" style="background:var(--hostaway)"></div>
+        <span>Hostaway</span>
+        <span class="count" id="count-hostaway">0</span>
+      </div>
+      <div class="legend-item">
+        <div class="legend-dot" style="background:var(--bro)"></div>
+        <span>Bro Calendar</span>
+        <span class="count" id="count-bro">0</span>
+      </div>
+      <div class="legend-item">
+        <div class="legend-dot" style="background:var(--other)"></div>
+        <span>Other Booking</span>
+        <span class="count" id="count-other">0</span>
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <h3>Upcoming (30 days)</h3>
+    </div>
+    <div class="upcoming-list" id="upcomingList">
+      <div class="upcoming-empty">Add your calendar links in Settings to get started.</div>
+    </div>
+  </aside>
+
+  <!-- CALENDAR -->
+  <div class="calendar-area">
+    <div class="status-bar" id="statusBar"></div>
+    <div id="calendar"></div>
+  </div>
+
+</div>
+
+<!-- SETTINGS MODAL -->
+<div class="modal-overlay" id="settingsModal">
+  <div class="modal">
+    <h2>&#9881; Calendar <span>Settings</span></h2>
+
+    <div class="cors-note">
+      <strong>How to get your iCal link:</strong>
+      Airbnb: Listing &rarr; Availability &rarr; Export Calendar &bull;
+      Hostaway: Calendar &rarr; Export &bull;
+      Google: Calendar Settings &rarr; "Secret address in iCal format"
+    </div>
+
+    <div class="cal-input-group">
+      <label>
+        <div class="dot" style="background:var(--airbnb)"></div>
+        Airbnb Calendar URL
+      </label>
+      <input type="url" id="url-airbnb" placeholder="https://www.airbnb.com/calendar/ical/..." />
+      <div class="hint">Paste the iCal export link from your Airbnb listing</div>
+    </div>
+
+    <div class="cal-input-group">
+      <label>
+        <div class="dot" style="background:var(--hostaway)"></div>
+        Hostaway Calendar URL
+      </label>
+      <input type="url" id="url-hostaway" placeholder="https://..." />
+      <div class="hint">Paste the iCal export link from Hostaway</div>
+    </div>
+
+    <div class="cal-input-group">
+      <label>
+        <div class="dot" style="background:var(--bro)"></div>
+        Bro Calendar URL
+      </label>
+      <input type="url" id="url-bro" placeholder="https://calendar.google.com/calendar/ical/..." />
+      <div class="hint">Google Calendar or any iCal-format link</div>
+    </div>
+
+    <div class="cal-input-group">
+      <label>
+        <div class="dot" style="background:var(--other)"></div>
+        Other Booking Calendar URL
+      </label>
+      <input type="url" id="url-other" placeholder="https://..." />
+      <div class="hint">Any additional booking platform iCal link</div>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeSettings()">Cancel</button>
+      <button class="btn-save" onclick="saveSettings()">Save &amp; Sync</button>
+    </div>
+  </div>
+</div>
+
+<!-- EVENT DETAIL MODAL -->
+<div class="modal-overlay" id="eventModal">
+  <div class="modal" style="max-width:380px">
+    <h2 id="eventModalTitle"></h2>
+    <div id="eventModalBody"></div>
+    <div class="modal-actions">
+      <button class="btn-save" onclick="closeEventModal()">Close</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.js"></script>
+<script>
+// ── CONFIG ──────────────────────────────────────────────────────────────────
+const SOURCES = {
+  airbnb:  { label: 'Airbnb',         color: '#FF5A5F' },
+  hostaway:{ label: 'Hostaway',        color: '#4A90D9' },
+  bro:     { label: 'Bro Calendar',   color: '#34A853' },
+  other:   { label: 'Other Booking',  color: '#9B59B6' },
+};
+
+// CORS proxies tried in order
+const CORS_PROXIES = [
+  url => `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`,
+  url => `https://corsproxy.io/?${encodeURIComponent(url)}`,
+];
+
+let calendar;
+let allEvents = { airbnb: [], hostaway: [], bro: [], other: [] };
+
+// ── ICAL PARSER ──────────────────────────────────────────────────────────────
+function unfoldICAL(text) {
+  return text.replace(/\r\n[ \t]/g, '').replace(/\n[ \t]/g, '');
+}
+
+function parseICALDate(value, keyPart) {
+  // keyPart may include TZID param: "DTSTART;TZID=America/Chicago"
+  const isDate = keyPart.includes('VALUE=DATE') || (!value.includes('T'));
+  if (isDate) {
+    const y = value.slice(0, 4), m = value.slice(4, 6), d = value.slice(6, 8);
+    return { str: `${y}-${m}-${d}`, allDay: true };
+  }
+  const y = value.slice(0, 4), mo = value.slice(4, 6), d = value.slice(6, 8);
+  const h = value.slice(9, 11), mi = value.slice(11, 13), s = value.slice(13, 15);
+  const utc = value.endsWith('Z');
+  const str = utc
+    ? new Date(Date.UTC(+y, +mo - 1, +d, +h, +mi, +s)).toISOString()
+    : `${y}-${mo}-${d}T${h}:${mi}:${s}`;
+  return { str, allDay: false };
+}
+
+function parseICAL(text) {
+  const lines = unfoldICAL(text).split(/\r?\n/);
+  const events = [];
+  let ev = null;
+
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (line === 'BEGIN:VEVENT') { ev = {}; continue; }
+    if (line === 'END:VEVENT') {
+      if (ev && ev.title && ev.start) events.push(ev);
+      ev = null;
+      continue;
+    }
+    if (!ev) continue;
+
+    const colon = line.indexOf(':');
+    if (colon === -1) continue;
+    const keyFull = line.slice(0, colon);
+    const val = line.slice(colon + 1).replace(/\\n/g, '\n').replace(/\\,/g, ',').replace(/\\;/g, ';');
+    const key = keyFull.split(';')[0].toUpperCase();
+
+    switch (key) {
+      case 'SUMMARY':     ev.title = val || '(No Title)'; break;
+      case 'DESCRIPTION': ev.description = val; break;
+      case 'LOCATION':    ev.location = val; break;
+      case 'UID':         ev.uid = val; break;
+      case 'STATUS':      ev.status = val; break;
+      case 'DTSTART': {
+        const p = parseICALDate(val, keyFull);
+        ev.start = p.str; ev.allDay = p.allDay; break;
+      }
+      case 'DTEND': {
+        const p = parseICALDate(val, keyFull);
+        ev.end = p.str; break;
+      }
+    }
+  }
+  return events;
+}
+
+// ── FETCH WITH CORS PROXY ────────────────────────────────────────────────────
+async function fetchICAL(url, proxyIndex = 0) {
+  if (proxyIndex >= CORS_PROXIES.length) throw new Error('All proxies failed');
+  const proxyUrl = CORS_PROXIES[proxyIndex](url);
+  try {
+    const resp = await fetch(proxyUrl, { signal: AbortSignal.timeout(12000) });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const text = await resp.text();
+    if (!text.includes('BEGIN:VCALENDAR')) throw new Error('Not a valid iCal feed');
+    return text;
+  } catch (e) {
+    return fetchICAL(url, proxyIndex + 1);
+  }
+}
+
+// ── SETTINGS PERSISTENCE ─────────────────────────────────────────────────────
+function loadSettings() {
+  try {
+    return JSON.parse(localStorage.getItem('swyft_cal_urls') || '{}');
+  } catch { return {}; }
+}
+
+function saveSettings() {
+  const urls = {};
+  for (const key of Object.keys(SOURCES)) {
+    urls[key] = document.getElementById(`url-${key}`).value.trim();
+  }
+  localStorage.setItem('swyft_cal_urls', JSON.stringify(urls));
+  closeSettings();
+  refreshAllCalendars();
+}
+
+function openSettings() {
+  const urls = loadSettings();
+  for (const key of Object.keys(SOURCES)) {
+    document.getElementById(`url-${key}`).value = urls[key] || '';
+  }
+  document.getElementById('settingsModal').classList.add('open');
+}
+
+function closeSettings() {
+  document.getElementById('settingsModal').classList.remove('open');
+}
+
+// ── REFRESH ──────────────────────────────────────────────────────────────────
+async function refreshAllCalendars() {
+  const urls = loadSettings();
+  const keys = Object.keys(SOURCES).filter(k => urls[k]);
+
+  if (keys.length === 0) {
+    setStatus('No calendars configured. Click Settings to add your iCal links.');
+    return;
+  }
+
+  setStatus('Syncing calendars...', true);
+  document.getElementById('refreshBtn').disabled = true;
+
+  allEvents = { airbnb: [], hostaway: [], bro: [], other: [] };
+
+  const results = await Promise.allSettled(
+    keys.map(async key => {
+      const events = parseICAL(await fetchICAL(urls[key]));
+      allEvents[key] = events.map(ev => ({
+        ...ev,
+        id: `${key}-${ev.uid || Math.random()}`,
+        backgroundColor: SOURCES[key].color,
+        borderColor: SOURCES[key].color,
+        extendedProps: { source: key, sourceLabel: SOURCES[key].label, description: ev.description, location: ev.location, status: ev.status },
+      }));
+    })
+  );
+
+  // Report any failures
+  const failed = keys.filter((_, i) => results[i].status === 'rejected');
+  const ok = keys.filter((_, i) => results[i].status === 'fulfilled');
+
+  // Update calendar
+  calendar.removeAllEventSources();
+  for (const key of Object.keys(allEvents)) {
+    if (allEvents[key].length > 0) {
+      calendar.addEventSource(allEvents[key]);
+    }
+  }
+
+  // Update counts
+  for (const key of Object.keys(SOURCES)) {
+    document.getElementById(`count-${key}`).textContent = allEvents[key].length;
+  }
+
+  updateUpcoming();
+
+  const total = Object.values(allEvents).reduce((s, a) => s + a.length, 0);
+  const msg = ok.length > 0
+    ? `Synced ${total} event${total !== 1 ? 's' : ''} from ${ok.length} calendar${ok.length !== 1 ? 's' : ''}.`
+      + (failed.length ? ` (${failed.length} failed to load)` : '')
+    : 'Failed to load any calendars. Check URLs in Settings.';
+
+  setStatus(msg);
+  document.getElementById('refreshBtn').disabled = false;
+}
+
+// ── UPCOMING LIST ─────────────────────────────────────────────────────────────
+function updateUpcoming() {
+  const now = new Date();
+  const future = new Date(now); future.setDate(future.getDate() + 30);
+
+  const upcoming = Object.entries(allEvents)
+    .flatMap(([key, evs]) => evs.map(ev => ({ ...ev, _key: key })))
+    .filter(ev => {
+      const d = new Date(ev.start);
+      return d >= now && d <= future;
+    })
+    .sort((a, b) => new Date(a.start) - new Date(b.start))
+    .slice(0, 30);
+
+  const list = document.getElementById('upcomingList');
+  if (upcoming.length === 0) {
+    list.innerHTML = '<div class="upcoming-empty">No bookings in the next 30 days.</div>';
+    return;
+  }
+
+  list.innerHTML = upcoming.map(ev => {
+    const color = SOURCES[ev._key].color;
+    const date = formatDateShort(ev.start, ev.allDay);
+    return `
+      <div class="upcoming-event" style="border-left-color:${color}" onclick="showEventDetail('${ev.id}')">
+        <div class="ev-title">${escHtml(ev.title)}</div>
+        <div class="ev-date">${date}</div>
+        <div class="ev-source" style="color:${color}">${SOURCES[ev._key].label}</div>
+      </div>`;
+  }).join('');
+}
+
+// ── EVENT DETAIL ─────────────────────────────────────────────────────────────
+function showEventDetail(id) {
+  let ev = null;
+  for (const events of Object.values(allEvents)) {
+    ev = events.find(e => e.id === id);
+    if (ev) break;
+  }
+  if (!ev) return;
+
+  const color = ev.backgroundColor;
+  document.getElementById('eventModalTitle').innerHTML =
+    `<span style="color:${color}">&#9679;</span> ${escHtml(ev.title)}`;
+
+  const rows = [
+    ['Source', `<span class="event-source-badge" style="background:${color}">${ev.extendedProps.sourceLabel}</span>`],
+    ['Start', formatDateFull(ev.start, ev.allDay)],
+    ev.end ? ['End', formatDateFull(ev.end, ev.allDay)] : null,
+    ev.extendedProps.status ? ['Status', ev.extendedProps.status] : null,
+    ev.extendedProps.location ? ['Location', escHtml(ev.extendedProps.location)] : null,
+    ev.extendedProps.description ? ['Notes', escHtml(ev.extendedProps.description).slice(0, 200)] : null,
+  ].filter(Boolean);
+
+  document.getElementById('eventModalBody').innerHTML = rows.map(([l, v]) =>
+    `<div class="event-detail-row"><span class="label">${l}</span><span>${v}</span></div>`
+  ).join('');
+
+  document.getElementById('eventModal').classList.add('open');
+}
+
+function closeEventModal() {
+  document.getElementById('eventModal').classList.remove('open');
+}
+
+// ── HELPERS ──────────────────────────────────────────────────────────────────
+function setStatus(msg, loading = false) {
+  const bar = document.getElementById('statusBar');
+  bar.innerHTML = loading
+    ? `<div class="spinner"></div>${msg}`
+    : msg;
+}
+
+function escHtml(s) {
+  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function formatDateShort(dateStr, allDay) {
+  const d = new Date(dateStr);
+  const opts = allDay
+    ? { month: 'short', day: 'numeric', year: 'numeric' }
+    : { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' };
+  return d.toLocaleDateString('en-US', opts);
+}
+
+function formatDateFull(dateStr, allDay) {
+  const d = new Date(dateStr);
+  const opts = allDay
+    ? { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }
+    : { weekday: 'short', month: 'long', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' };
+  return d.toLocaleDateString('en-US', opts);
+}
+
+// Close modals on overlay click
+document.querySelectorAll('.modal-overlay').forEach(overlay => {
+  overlay.addEventListener('click', e => {
+    if (e.target === overlay) overlay.classList.remove('open');
+  });
+});
+
+// ── INIT FULLCALENDAR ─────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  calendar = new FullCalendar.Calendar(document.getElementById('calendar'), {
+    initialView: 'dayGridMonth',
+    height: '100%',
+    headerToolbar: {
+      left: 'prev,next today',
+      center: 'title',
+      right: 'dayGridMonth,timeGridWeek,listMonth',
+    },
+    buttonText: {
+      today: 'Today',
+      month: 'Month',
+      week:  'Week',
+      list:  'List',
+    },
+    eventClick(info) {
+      showEventDetail(info.event.id);
+    },
+    eventMouseEnter(info) {
+      info.el.style.opacity = '0.85';
+      info.el.style.cursor = 'pointer';
+    },
+    eventMouseLeave(info) {
+      info.el.style.opacity = '1';
+    },
+    noEventsContent: 'No bookings to display. Add calendar links in Settings.',
+  });
+
+  calendar.render();
+
+  // Auto-sync on load if URLs exist
+  const urls = loadSettings();
+  if (Object.values(urls).some(u => u)) {
+    refreshAllCalendars();
+  } else {
+    setStatus('Click Settings to add your calendar links.');
+    openSettings();
+  }
+});
+</script>
+</body>
+</html>
